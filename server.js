@@ -606,6 +606,67 @@ class AcademicCitationFormatter {
     return entry;
   }
 
+  finalValidation() {
+    console.log('✅ Performing final validation...');
+    
+    // 1. Remove any remaining double spaces
+    this.processedText = this.processedText.replace(/\s{2,}/g, ' ');
+    
+    // 2. Fix line breaks (ensure proper paragraph spacing)
+    this.processedText = this.processedText.replace(/\n{3,}/g, '\n\n');
+    
+    // 3. Ensure proper capitalization after periods
+    this.processedText = this.processedText.replace(/\.\s+([a-z])/g, (match, letter) => {
+      return '. ' + letter.toUpperCase();
+    });
+    
+    // 4. Final check for citation consistency
+    this.validateCitationConsistency();
+    
+    // 5. Clean up any remaining formatting issues
+    this.processedText = this.processedText.trim();
+  }
+
+  validateCitationConsistency() {
+    console.log('🔍 Validating citation consistency...');
+    
+    // Extract all in-text citations
+    const inTextCitations = new Set();
+    const citationRegex = /\(([A-Z][a-z]+(?:\s+et\s+al\.?)?),?\s*(?:\d{4}[a-z]?)?\)/g;
+    let match;
+    
+    while ((match = citationRegex.exec(this.processedText)) !== null) {
+      const author = match[1].replace(/\s+et\s+al\.?/, '');
+      inTextCitations.add(author);
+    }
+    
+    // Extract reference list authors
+    const referenceAuthors = new Set();
+    const referenceRegex = /^([A-Z][a-z]+),\s+[A-Z]\.(?:[A-Z]\.)?/gm;
+    
+    while ((match = referenceRegex.exec(this.processedText)) !== null) {
+      referenceAuthors.add(match[1]);
+    }
+    
+    // Log validation results
+    console.log(`📊 Found ${inTextCitations.size} unique cited authors`);
+    console.log(`📊 Found ${referenceAuthors.size} reference entries`);
+    
+    // Check for missing references
+    inTextCitations.forEach(author => {
+      if (!referenceAuthors.has(author)) {
+        console.log(`⚠️ Citation found for "${author}" but no matching reference entry`);
+      }
+    });
+    
+    // Check for unused references
+    referenceAuthors.forEach(author => {
+      if (!inTextCitations.has(author)) {
+        console.log(`⚠️ Reference entry found for "${author}" but no in-text citation`);
+      }
+    });
+  }
+
   formatHeadings() {
     console.log('📝 Formatting headings and subheadings...');
     
