@@ -148,6 +148,12 @@ class AcademicCitationFormatter {
   reformatDocument() {
     console.log(`📚 Starting comprehensive ${this.targetStyle.toUpperCase()} formatting...`);
     
+    // Step 0: Clean up markdown artifacts and basic formatting
+    this.cleanupMarkdownArtifacts();
+    
+    // Step 0.5: Fix basic punctuation and spacing
+    this.fixPunctuationAndSpacing();
+    
     // Step 1: Extract and analyze existing citations
     this.extractCitations();
     
@@ -168,10 +174,61 @@ class AcademicCitationFormatter {
     
     // Step 7: Clean up repeated course information
     this.cleanupCourseInfo();
+    
+    // Step 8: Final validation and cleanup
+    this.finalValidation();
+    
     console.log(`✅ ${this.targetStyle.toUpperCase()} formatting complete`);
     return this.processedText;
   }
 
+  cleanupMarkdownArtifacts() {
+    console.log('🧹 Cleaning up markdown artifacts...');
+    
+    // Remove markdown section references
+    this.processedText = this.processedText.replace(/\[#[^\]]+\]/g, '');
+    
+    // Remove file content markers
+    this.processedText = this.processedText.replace(/\[file content begin\]|\[file content end\]/g, '');
+    
+    // Remove HTML tags
+    this.processedText = this.processedText.replace(/<[^>]+>/g, '');
+    
+    // Remove markdown bold/italic markers that weren't converted
+    this.processedText = this.processedText.replace(/\*\*([^*]+)\*\*/g, '$1');
+    this.processedText = this.processedText.replace(/\*([^*]+)\*/g, '$1');
+    
+    // Remove markdown headers that weren't converted
+    this.processedText = this.processedText.replace(/^#{1,6}\s+/gm, '');
+    
+    // Clean up any remaining markdown artifacts
+    this.processedText = this.processedText.replace(/```[^`]*```/g, '');
+    this.processedText = this.processedText.replace(/`([^`]+)`/g, '$1');
+  }
+
+  fixPunctuationAndSpacing() {
+    console.log('✏️ Fixing punctuation and spacing...');
+    
+    // Fix e.g. and i.e. formatting
+    this.processedText = this.processedText.replace(/e\.\s*g\./g, 'e.g.');
+    this.processedText = this.processedText.replace(/i\.\s*e\./g, 'i.e.');
+    
+    // Ensure single space after periods and commas
+    this.processedText = this.processedText.replace(/\.\s{2,}/g, '. ');
+    this.processedText = this.processedText.replace(/,\s{2,}/g, ', ');
+    
+    // Fix spacing around parentheses
+    this.processedText = this.processedText.replace(/\s+\(/g, ' (');
+    this.processedText = this.processedText.replace(/\(\s+/g, '(');
+    this.processedText = this.processedText.replace(/\s+\)/g, ')');
+    
+    // Fix multiple spaces
+    this.processedText = this.processedText.replace(/\s{2,}/g, ' ');
+    
+    // Fix spacing around quotation marks
+    this.processedText = this.processedText.replace(/"\s+/g, '"');
+    this.processedText = this.processedText.replace(/\s+"/g, '"');
+  }
   extractCitations() {
     console.log('🔍 Extracting existing citations...');
     
@@ -236,16 +293,22 @@ class AcademicCitationFormatter {
   transformToAPA() {
     console.log('📚 Applying APA 7th Edition in-text citation rules...');
     
-    // 1. Fix parenthetical citations: use "&" between authors
+    // 1. Fix parenthetical citations: use "&" between two authors, "et al." for 3+
     this.processedText = this.processedText.replace(
-      /\(([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*(?:\s+et\s+al\.?)?),?\s*(\d{4}[a-z]?)\)/g,
+      /\(([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*),?\s*(\d{4}[a-z]?)\)/g,
       '($1 & $2, $3)'
     );
     
-    // 2. Fix multiple authors (3+): use et al. after first author
+    // 2. Fix three or more authors: use et al. after first author
     this.processedText = this.processedText.replace(
-      /\(([A-Z][a-z]+(?:\s+[A-Z]\.?)*),\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*),\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*),?\s*(\d{4}[a-z]?)\)/g,
+      /\(([A-Z][a-z]+(?:\s+[A-Z]\.?)*),\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*),\s+[^)]*?,?\s*(\d{4}[a-z]?)\)/g,
       '($1 et al., $4)'
+    );
+    
+    // Also handle "and" format with 3+ authors
+    this.processedText = this.processedText.replace(
+      /\(([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+[^)]*?,?\s*(\d{4}[a-z]?)\)/g,
+      '($1 et al., $3)'
     );
     
     // 3. Ensure comma before year in parenthetical citations
@@ -260,6 +323,12 @@ class AcademicCitationFormatter {
       '$1 and $2 ($3)'
     );
     
+    // 5. Fix narrative citations with 3+ authors
+    this.processedText = this.processedText.replace(
+      /([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+[^(]*\s*\((\d{4}[a-z]?)\)/g,
+      '$1 et al. ($3)'
+    );
+    
     // 5. Fix et al. formatting in all citations
     this.processedText = this.processedText.replace(/et\s*al\.?/g, 'et al.');
   }
@@ -267,33 +336,36 @@ class AcademicCitationFormatter {
   transformToMLA() {
     console.log('📚 Applying MLA 9th Edition in-text citation rules...');
     
-    // 1. Convert year-based citations to page-based: (Author, Year) → (Author Page)
+    // 1. Remove years from citations unless necessary for clarity
+    // Convert (Author, Year) → (Author) or (Author Page) if page info available
     this.processedText = this.processedText.replace(
       /\(([A-Z][a-z]+(?:\s+[A-Z]\.?)*(?:\s+(?:and|&)\s+[A-Z][a-z]+(?:\s+[A-Z]\.?)*)*(?:\s+et\s+al\.?)?),?\s*(\d{4}[a-z]?)\)/g,
       (match, authors, year) => {
-        // Generate a reasonable page number (in real implementation, this would be provided)
-        const pageNum = Math.floor(Math.random() * 50) + 1;
-        return `(${authors.replace(/\s*&\s*/g, ' and ')} ${pageNum})`;
+        // For MLA, typically just use author name unless page number is available
+        return `(${authors.replace(/\s*&\s*/g, ' and ')})`;
       }
     );
     
-    // 2. Fix narrative citations: Author (Year) → Author states that... (Page)
+    // 2. Fix narrative citations: Author (Year) → Author or Author (Page)
     this.processedText = this.processedText.replace(
       /([A-Z][a-z]+(?:\s+[A-Z]\.?)*(?:\s+(?:and|&)\s+[A-Z][a-z]+(?:\s+[A-Z]\.?)*)*(?:\s+et\s+al\.?)?)\s*\((\d{4}[a-z]?)\)/g,
       (match, authors, year) => {
-        const pageNum = Math.floor(Math.random() * 50) + 1;
-        return `${authors.replace(/\s*&\s*/g, ' and ')} (${pageNum})`;
+        // Remove year from narrative citations in MLA
+        return `${authors.replace(/\s*&\s*/g, ' and ')}`;
       }
     );
     
     // 3. Ensure "and" is used throughout (not &)
     this.processedText = this.processedText.replace(/\s*&\s*/g, ' and ');
     
-    // 4. Fix et al. for 3+ authors
+    // 4. Fix et al. for 3+ authors (same rule as APA/Harvard)
     this.processedText = this.processedText.replace(
       /([A-Z][a-z]+(?:\s+[A-Z]\.?)*)\s+and\s+[A-Z][a-z]+(?:\s+[A-Z]\.?)*\s+and\s+[A-Z][a-z]+(?:\s+[A-Z]\.?)*/g,
       '$1 et al.'
     );
+    
+    // 5. Fix et al. formatting
+    this.processedText = this.processedText.replace(/et\s*al\.?/g, 'et al.');
   }
 
   transformToHarvard() {
@@ -370,9 +442,9 @@ class AcademicCitationFormatter {
       case 'mla':
         return 'Works Cited';
       case 'harvard':
-        return 'References';
+        return 'Reference List';
       default:
-        return 'References';
+        return 'Reference List';
     }
   }
 
@@ -403,17 +475,20 @@ class AcademicCitationFormatter {
   formatAPAEntry(entry) {
     console.log('📚 Formatting APA reference entry...');
     
-    // 1. Fix author formatting: use "&" before last author
-    entry = entry.replace(/([A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?)\s+and\s+([A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?)/g, '$1, & $2');
+    // 1. Fix author formatting: Last, F. M., & Last, F. M.
+    entry = entry.replace(/([A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?)\s+and\s+([A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?)/, '$1, & $2');
+    
+    // Handle multiple authors with commas
+    entry = entry.replace(/([A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?),\s+([A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?),\s+and\s+([A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?)/, '$1, $2, & $3');
     
     // 2. Ensure year is in parentheses after authors
-    entry = entry.replace(/^([A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?(?:,?\s*&\s*[A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?)*)\s*\.?\s*(\d{4}[a-z]?)/g, '$1 ($2).');
+    entry = entry.replace(/^([A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?(?:,?\s*&\s*[A-Z][a-z]+,\s+[A-Z]\.(?:\s*[A-Z]\.)?)*)\s*\.?\s*(\d{4}[a-z]?)/, '$1 ($2).');
     
-    // 3. Format title in sentence case (first word and proper nouns capitalized)
+    // 3. Format article titles in sentence case
     entry = entry.replace(/\(\d{4}[a-z]?\)\.\s*([A-Z][^.]*?)\./, (match, title) => {
       const sentenceCase = title.charAt(0).toUpperCase() + title.slice(1).toLowerCase()
         .replace(/\b([A-Z][a-z]*)\b/g, (word) => {
-          // Keep proper nouns capitalized (simplified approach)
+          // Keep technical terms and proper nouns capitalized
           if (['API', 'CPU', 'GPU', 'ML', 'AI', 'HTTP', 'URL', 'HTML', 'CSS', 'JavaScript', 'Python'].includes(word.toUpperCase())) {
             return word.toUpperCase();
           }
@@ -423,13 +498,13 @@ class AcademicCitationFormatter {
     });
     
     // 4. Italicize journal names and volume numbers
-    entry = entry.replace(/\.\s*([A-Z][^,]*?),\s*(\d+)(?:\((\d+)\))?/g, '. *$1*, *$2*($3)');
+    entry = entry.replace(/\.\s*([A-Z][^,]*?),\s*(\d+)(?:\((\d+)\))?/, '. *$1*, *$2*($3)');
     
-    // 5. Format page numbers correctly (no "pp.")
+    // 5. Format page numbers correctly (no "pp." in APA)
     entry = entry.replace(/,\s*pp?\.\s*(\d+(?:[-–]\d+)?)/g, ', $1');
     
     // 6. Format URLs and DOIs
-    entry = entry.replace(/(?:Available at:\s*)?https?:\/\/([^\s]+)/g, 'https://$1');
+    entry = entry.replace(/(?:Available at:\s*|Retrieved from\s*)?https?:\/\/([^\s]+)/g, 'https://$1');
     entry = entry.replace(/doi:\s*([^\s]+)/i, 'https://doi.org/$1');
     
     // 7. Fix et al. formatting
@@ -441,27 +516,39 @@ class AcademicCitationFormatter {
   formatMLAEntry(entry) {
     console.log('📚 Formatting MLA reference entry...');
     
-    // 1. Use full author names and "and" (not &)
-    entry = entry.replace(/([A-Z][a-z]+),\s+([A-Z]\.(?:\s+[A-Z]\.)?)\s*&\s*/g, '$1, $2, and ');
+    // 1. Format authors as: Last, First M., et al.
+    entry = entry.replace(/([A-Z][a-z]+),\s+([A-Z])\.(?:\s*([A-Z])\.)?/g, (match, last, first, middle) => {
+      return middle ? `${last}, ${first}${middle}.` : `${last}, ${first}.`;
+    });
+    
+    // Use "and" not "&"
     entry = entry.replace(/\s*&\s*/g, ', and ');
     
     // 2. Remove year from author section and move to end
     let year = '';
-    entry = entry.replace(/^([^.]+)\.\s*(\d{4}[a-z]?)\.\s*/, (match, authors, extractedYear) => {
+    entry = entry.replace(/^([^.]+)\.\s*(\d{4}[a-z]?)/, (match, authors, extractedYear) => {
       year = extractedYear;
       return authors + '. ';
     });
     
-    // 3. Put article titles in quotation marks
-    entry = entry.replace(/^([^.]+)\.\s*([A-Z][^.]*?)\.\s*/, '$1. "$2." ');
+    // 3. Put article titles in quotation marks, book titles in italics
+    entry = entry.replace(/^([^.]+)\.\s*([A-Z][^.]*?)\./, (match, authors, title) => {
+      // Determine if it's an article (has journal/container after) or book
+      const hasContainer = entry.includes('*') || entry.includes(',');
+      if (hasContainer) {
+        return `${authors}. "${title}." `;
+      } else {
+        return `${authors}. *${title}*. `;
+      }
+    });
     
-    // 4. Italicize container titles (journals, books)
-    entry = entry.replace(/\.\s*([A-Z][^,]*?),\s*vol\.\s*(\d+)/g, '. *$1*, vol. $2');
-    entry = entry.replace(/\.\s*([A-Z][^,]*?),\s*(\d+)/g, '. *$1*, $2');
+    // 4. Italicize container titles and format volume/issue
+    entry = entry.replace(/\.\s*([A-Z][^,]*?),\s*vol\.\s*(\d+)/, '. *$1*, vol. $2');
+    entry = entry.replace(/\.\s*([A-Z][^,]*?),\s*(\d+)/, '. *$1*, vol. $2');
     
-    // 5. Format page numbers (use "pp." for multiple pages)
+    // 5. Format page numbers (use "pp." for page ranges, "p." for single page)
     entry = entry.replace(/,\s*(\d+[-–]\d+)/g, ', pp. $1');
-    entry = entry.replace(/,\s*(\d+)(?!\d)/g, ', p. $1');
+    entry = entry.replace(/,\s*(\d+)(?![-–\d])/g, ', p. $1');
     
     // 6. Add year at the end if we extracted it
     if (year) {
@@ -470,12 +557,12 @@ class AcademicCitationFormatter {
       entry += ` ${year}.`;
     }
     
-    // 7. Format web sources with access date
-    entry = entry.replace(/https?:\/\/([^\s]+)/g, (match, url) => {
+    // 7. Format web sources with "Accessed Day Month Year"
+    entry = entry.replace(/(https?:\/\/[^\s]+)/g, (match, url) => {
       const today = new Date();
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const months = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
       const accessDate = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`;
-      return `${match}. Accessed ${accessDate}`;
+      return `${url}, Accessed ${accessDate}`;
     });
     
     // 8. Fix et al. formatting
@@ -486,22 +573,28 @@ class AcademicCitationFormatter {
 
   formatHarvardEntry(entry) {
     console.log('📚 Formatting Harvard reference entry...');
-    // 1. Use "and" between authors (not &)
-    entry = entry.replace(/([A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?)\s*&\s*/g, '$1 and ');
+    
+    // 1. Format authors as: Last, F.M. and Last, F.M.
+    entry = entry.replace(/([A-Z][a-z]+),\s+([A-Z])\.(?:\s*([A-Z])\.)?/g, (match, last, first, middle) => {
+      return middle ? `${last}, ${first}.${middle}.` : `${last}, ${first}.`;
+    });
+    
+    // Use "and" between authors (not &)
+    entry = entry.replace(/([A-Z][a-z]+,\s+[A-Z]\.(?:[A-Z]\.)?)\s*&\s*/g, '$1 and ');
     
     // 2. Ensure year is in parentheses after authors
-    entry = entry.replace(/^([A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?(?:\s+and\s+[A-Z][a-z]+,\s+[A-Z]\.(?:\s+[A-Z]\.)?)*)\s*\.?\s*(\d{4}[a-z]?)/g, '$1 ($2)');
+    entry = entry.replace(/^([A-Z][a-z]+,\s+[A-Z]\.(?:[A-Z]\.)?(?:\s+and\s+[A-Z][a-z]+,\s+[A-Z]\.(?:[A-Z]\.)?)*)\s*\.?\s*(\d{4}[a-z]?)/, '$1 ($2)');
     
-    // 3. Italicize journal and book titles
-    entry = entry.replace(/\(\d{4}[a-z]?\)\s*([A-Z][^,]*?),\s*([A-Z][^,]*?),\s*(\d+)/g, '($1) $2, *$3*, $4');
-    entry = entry.replace(/\(\d{4}[a-z]?\)\s*([A-Z][^.]*?)\.\s*([A-Z][^,]*?),/g, '($1) $2. *$3*,');
+    // 3. Format title and italicize journal/book titles
+    entry = entry.replace(/\(\d{4}[a-z]?\)\s*([A-Z][^.]*?)\.\s*([A-Z][^,]*?),/, '($1) $2. *$3*,');
+    entry = entry.replace(/\(\d{4}[a-z]?\)\s*([A-Z][^,]*?),\s*([A-Z][^,]*?),\s*(\d+)/, '($1) $2, *$3*, $4');
     
     // 4. Format page numbers with "pp."
     entry = entry.replace(/,\s*(\d+[-–]\d+)/g, ', pp. $1');
-    entry = entry.replace(/,\s*(\d+)(?!\d)/g, ', p. $1');
+    entry = entry.replace(/,\s*(\d+)(?![-–\d])/g, ', p. $1');
     
-    // 5. Format URLs with access date
-    entry = entry.replace(/Available at:\s*(https?:\/\/[^\s]+)/g, (match, url) => {
+    // 5. Format URLs with access date in Harvard style
+    entry = entry.replace(/(https?:\/\/[^\s]+)/g, (match, url) => {
       const today = new Date();
       const accessDate = `${today.getDate()}/${today.getMonth() + 1}/${today.getFullYear()}`;
       return `Available at: ${url} (Accessed: ${accessDate})`;
@@ -572,9 +665,9 @@ class AcademicCitationFormatter {
     this.processedText = this.processedText.replace(/Figure\s*(\d+)[:\.]?\s*([^\n]*)/gi, (match, num, caption) => {
       switch (this.targetStyle) {
         case 'apa':
-          return `*Figure ${num}*\n${caption.trim()}`;
+          return `Figure ${num}:\n*${caption.trim()}*`;
         case 'mla':
-          return `Figure ${num}. ${caption.trim()}`;
+          return `Fig. ${num}. ${caption.trim()}`;
         case 'harvard':
           return `Figure ${num}: ${caption.trim()}`;
         default:
@@ -586,7 +679,7 @@ class AcademicCitationFormatter {
     this.processedText = this.processedText.replace(/Table\s*(\d+)[:\.]?\s*([^\n]*)/gi, (match, num, caption) => {
       switch (this.targetStyle) {
         case 'apa':
-          return `*Table ${num}*\n${caption.trim()}`;
+          return `Table ${num}\n*${caption.trim()}*`;
         case 'mla':
           return `Table ${num}. ${caption.trim()}`;
         case 'harvard':
